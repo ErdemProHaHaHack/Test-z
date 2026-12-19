@@ -10,7 +10,9 @@ Bu depo, **GitHub Actions** ile otomatik olarak Android `.apk` dosyası üretmek
 4. **Run workflow** butonuna tıklayın (`debug` seçili kalsın) ve çalıştırmayı başlatın.
 5. İşlem tamamlandığında sayfanın altındaki **Artifacts** bölümünden `bilgi-arenasi-debug-apk` dosyasını indirip ZIP içindeki `.apk` dosyasını telefonunuza kurun.
 
-> **Not:** `main` veya `master` dalına yapılan her gönderimde (push) Debug APK otomatik olarak derlenir. `debug.keystore.base64` dosyası mevcut olduğu için derleme sırasında otomatik çözülür ve Google Giriş parmak izi korunur.
+> **Canlı Firebase / Google Giriş için (İsteğe Bağlı):** GitHub aktarımında `app/google-services.json` dosyası dışarıda bırakılırsa iş akışı derlemenin tamamlanması için geçici bir şablon kullanır. Gerçek Firebase/Gemini/Google Giriş bağlantısını APK'ya dahil etmek için **Settings > Secrets and variables > Actions** altında şu secret'ları ekleyebilirsiniz:
+> - `GOOGLE_SERVICES_JSON_BASE64`: `app/google-services.json` dosyasının Base64 metni
+> - `FIREBASE_APPLET_CONFIG_XML_BASE64`: `app/src/main/res/values/firebase_applet_config.xml` dosyasının Base64 metni
 
 ## İmzalı Release APK (İsteğe Bağlı)
 
