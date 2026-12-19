@@ -62,6 +62,9 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.ui.theme.LocalArenaAccents
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -102,6 +105,10 @@ fun attemptAutoSignIn(
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
+        onUnauthenticated()
+        return
+    }
+    if (clientId.isBlank() || clientId.contains("placeholder", ignoreCase = true)) {
         onUnauthenticated()
         return
     }
@@ -149,6 +156,12 @@ fun onGoogleSignInClicked(
         onAuthError("Google Giriş yapılandırması eksik: default_web_client_id bulunamadı.")
         return
     }
+    if (clientId.isBlank() || clientId.contains("placeholder", ignoreCase = true)) {
+        onAuthError(
+            "Bu APK gerçek Firebase yapılandırması olmadan derlenmiş. Google ile giriş için GitHub Secrets bölümüne GOOGLE_SERVICES_JSON ve FIREBASE_APPLET_CONFIG_XML ekleyip APK'yı yeniden oluşturun."
+        )
+        return
+    }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
@@ -166,6 +179,21 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
+        } catch (e: NoCredentialException) {
+            Log.e("Auth", "No Google credential available (check account & SHA-1)", e)
+            onAuthError(
+                "Cihazda uygun Google hesabı bulunamadı veya uygulamanın SHA-1 imzası Firebase ile eşleşmiyor."
+            )
+        } catch (e: GetCredentialUnsupportedException) {
+            Log.e("Auth", "Credential Manager unsupported on this device", e)
+            onAuthError(
+                "Bu cihazda Google Kimlik Yöneticisi desteklenmiyor. Google Play Hizmetleri'ni güncelleyin."
+            )
+        } catch (e: GetCredentialException) {
+            Log.e("Auth", "Google Sign-In credential error: ${e.type}", e)
+            onAuthError(
+                "Google giriş hatası: ${e.localizedMessage ?: e.type}"
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
