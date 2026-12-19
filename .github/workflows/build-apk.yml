@@ -68,13 +68,22 @@ jobs:
             "platforms;android-37.0" \
             "build-tools;37.0.0"
 
-      - name: Set up Gradle
+      - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
-      - name: Prepare gradlew
+      - name: Select Gradle command
         run: |
-          sed -i 's/\r$//' gradlew
-          chmod +x gradlew
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            sed -i 's/\r$//' gradlew
+            chmod +x gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+            echo "Using repository gradlew"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+            echo "gradlew not present in repo; using Gradle 9.3.1 from setup-gradle"
+          fi
 
       - name: Prepare debug keystore
         run: |
@@ -109,7 +118,7 @@ jobs:
 
       - name: Build Debug APK
         if: ${{ (github.event.inputs.build_type || 'debug') == 'debug' }}
-        run: ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+        run: "${GRADLE_CMD}" :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Debug APK artifact
         if: ${{ (github.event.inputs.build_type || 'debug') == 'debug' }}
@@ -139,7 +148,7 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache --stacktrace
+        run: "${GRADLE_CMD}" :app:assembleRelease --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Release APK artifact
         if: ${{ github.event.inputs.build_type == 'release' }}
