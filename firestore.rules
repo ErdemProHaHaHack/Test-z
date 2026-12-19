@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidQuizPack(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.difficulty in ['kolay', 'orta', 'zor'] &&
+             data.rawJson is string && data.rawJson.size() >= 2 && data.rawJson.size() <= 200000 &&
+             data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 200 &&
+             data.timePerQuestion is int && data.timePerQuestion >= 5 && data.timePerQuestion <= 120 &&
+             data.source in ['gemini', 'import', 'builtin'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.classGroup is string && data.classGroup.size() <= 40 &&
+             data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 16 &&
+             data.callCount is int && data.callCount >= 0 && data.callCount <= 10000 &&
+             data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 1000000 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatchRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 120 &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.score is int && data.score >= 0 && data.score <= 1000000 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 500 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 500 &&
+             data.livesRemaining is int && data.livesRemaining >= 0 && data.livesRemaining <= 3 &&
+             data.maxStreak is int && data.maxStreak >= 0 && data.maxStreak <= 500 &&
+             data.mode in ['bireysel', 'sinif', 'duello'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- User-Scoped Collections ---
+    match /users/{userId}/quizzes/{quizId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(quizId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(quizId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'category', 'difficulty',
+                         'rawJson', 'questionCount', 'timePerQuestion',
+                         'source', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'category', 'difficulty',
+                         'rawJson', 'questionCount', 'timePerQuestion',
+                         'source', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidQuizPack(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(quizId) &&
+                       isValidQuizPack(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'category', 'difficulty',
+                         'rawJson', 'questionCount', 'timePerQuestion',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(quizId);
+    }
+
+    match /users/{userId}/students/{studentId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(studentId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(studentId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'classGroup', 'avatarColor',
+                         'callCount', 'totalScore', 'bestScore',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'classGroup', 'avatarColor',
+                         'callCount', 'totalScore', 'bestScore',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStudent(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(studentId) &&
+                       isValidStudent(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'classGroup', 'avatarColor',
+                         'callCount', 'totalScore', 'bestScore',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(studentId);
+    }
+
+    match /users/{userId}/matches/{matchId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(matchId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(matchId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'quizTitle', 'studentName', 'score',
+                         'correctCount', 'totalQuestions', 'livesRemaining',
+                         'maxStreak', 'mode', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'quizTitle', 'studentName', 'score',
+                         'correctCount', 'totalQuestions', 'livesRemaining',
+                         'maxStreak', 'mode', 'createdAt'
+                       ]) &&
+                       isValidMatchRecord(incoming(), userId);
+
+      // Match records are immutable historical results
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(matchId);
+    }
+  }
+}

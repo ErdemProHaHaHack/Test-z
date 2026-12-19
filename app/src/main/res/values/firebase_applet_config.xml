@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-bilgiare-9a39ca62-6575-41c3-b7f7-3167a818a230</string>
+    <string name="recaptcha_site_key" translatable="false">6LfI6ksuAAAAABXbSTZAY8zO7he2ew0YJ50LdJiE</string>
+</resources>

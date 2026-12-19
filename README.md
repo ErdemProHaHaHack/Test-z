@@ -1,11 +1,23 @@
-<div align="center">
+# Bilgi Arenası — GitHub Üzerinden APK Oluşturma
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Bu depo, **GitHub Actions** ile otomatik olarak Android `.apk` dosyası üretmek için hazırlanmıştır.
 
-  <h1>Built with AI Studio</h2>
+## Hızlı Kurulum (Debug APK)
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+1. AI Studio'daki **GitHub** bağlantısını kullanarak projeyi kendi GitHub deponuza gönderin.
+2. GitHub deponuzda **Actions** sekmesini açın.
+3. Sol menüden **Build Android APK** iş akışını seçin.
+4. **Run workflow** butonuna tıklayın (`debug` seçili kalsın) ve çalıştırmayı başlatın.
+5. İşlem tamamlandığında sayfanın altındaki **Artifacts** bölümünden `bilgi-arenasi-debug-apk` dosyasını indirip ZIP içindeki `.apk` dosyasını telefonunuza kurun.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+> **Not:** `main` veya `master` dalına yapılan her gönderimde (push) Debug APK otomatik olarak derlenir. `debug.keystore.base64` dosyası mevcut olduğu için derleme sırasında otomatik çözülür ve Google Giriş parmak izi korunur.
 
-</div>
+## İmzalı Release APK (İsteğe Bağlı)
+
+İmzalı sürüm APK üretmek için GitHub deponuzda **Settings > Secrets and variables > Actions** altında şu secret değerlerini ekleyin:
+
+- `RELEASE_KEYSTORE_BASE64`: İmza anahtarınızın (`.jks`, alias: `upload`) Base64 metni
+- `STORE_PASSWORD`: Keystore şifresi
+- `KEY_PASSWORD`: Anahtar şifresi
+
+Ardından **Actions > Build Android APK > Run workflow** kısmında `release` seçeneğini seçin; çıktı `bilgi-arenasi-release-apk` olarak indirilebilir.

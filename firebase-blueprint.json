@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "QuizPack": {
+      "title": "QuizPack",
+      "description": "Saved, imported, or Gemini-generated JSON quiz test pack owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Quiz title (1 to 120 characters)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Quiz topic or category (1 to 60 characters)."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["kolay", "orta", "zor"],
+          "description": "Difficulty level of the quiz."
+        },
+        "rawJson": {
+          "type": "string",
+          "description": "Validated JSON string containing quiz questions and explanations."
+        },
+        "questionCount": {
+          "type": "integer",
+          "description": "Total number of questions in the quiz (1 to 200)."
+        },
+        "timePerQuestion": {
+          "type": "integer",
+          "description": "Default countdown seconds per question (5 to 120)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["gemini", "import", "builtin"],
+          "description": "Origin of the quiz pack."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "difficulty",
+        "rawJson",
+        "questionCount",
+        "timePerQuestion",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Classroom student entry used by the student calling systems and competition mode.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher/owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "Student display name (1 to 80 characters)."
+        },
+        "classGroup": {
+          "type": "string",
+          "description": "Class or group label (0 to 40 characters)."
+        },
+        "avatarColor": {
+          "type": "string",
+          "description": "Color token key for student badge."
+        },
+        "callCount": {
+          "type": "integer",
+          "description": "Number of times this student has been called."
+        },
+        "totalScore": {
+          "type": "integer",
+          "description": "Cumulative score across competitions."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest single competition score."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "classGroup",
+        "avatarColor",
+        "callCount",
+        "totalScore",
+        "bestScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable record of a completed 3-life quiz competition.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "quizTitle": {
+          "type": "string",
+          "description": "Title of the quiz played."
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Contestant name."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final competition score."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions in the played quiz."
+        },
+        "livesRemaining": {
+          "type": "integer",
+          "description": "Lives left when competition ended (0 to 3)."
+        },
+        "maxStreak": {
+          "type": "integer",
+          "description": "Longest consecutive correct answer streak."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["bireysel", "sinif", "duello"],
+          "description": "Competition mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "quizTitle",
+        "studentName",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "livesRemaining",
+        "maxStreak",
+        "mode",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/QuizPack" },
+      "description": "Per-user saved JSON quiz packs."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Per-user classroom student roster for calling systems and leaderboards."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Per-user immutable 3-life competition match history."
+    }
+  }
+}
