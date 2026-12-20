@@ -49,12 +49,12 @@ object HtmlExporter {
 <html lang="tr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>$safeTitle — Bilgi Arenası HTML</title>
 <style>
   :root{--bg:#0d1120;--surface:#151b30;--card:#1d2542;--border:#2e3a63;--text:#f3f6ff;--muted:#9aa8c7;--cyan:#38bdf8;--amber:#ffb703;--coral:#ff4d6d;--mint:#06d6a0;}
   *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  body{background:radial-gradient(circle at top,#1a2346,#0d1120 65%);color:var(--text);min-height:100vh;padding:16px}
+  body{background:radial-gradient(circle at top,#1a2346,#0d1120 65%);color:var(--text);min-height:100vh;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
   .wrap{max-width:760px;margin:0 auto}
   .header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:20px}
   .brand{font-size:20px;font-weight:800;color:var(--cyan)}
@@ -110,7 +110,7 @@ object HtmlExporter {
   <div id="tab-game" class="card">
     <div id="startView" class="center">
       <h2 style="margin-bottom:8px" id="startTitle">$safeTitle</h2>
-      <p class="sub" style="margin-bottom:16px" id="activePlayerLbl">Yarışmacı: Yarışmacı • 3 Can • Kombo Çarpanı</p>
+      <p class="sub" style="margin-bottom:16px" id="activePlayerLbl">3 Can • Kombo Çarpanı</p>
       <button class="primary" onclick="startGame()">Yarışmayı Başlat ▶</button>
     </div>
     <div id="playView" class="hide">
@@ -142,7 +142,7 @@ object HtmlExporter {
   <div id="tab-wheel" class="card hide">
     <div class="wheel-box">
       <canvas id="wheelCanvas" width="320" height="320"></canvas>
-      <div class="winner" id="winnerText">Çarkı çevir ve yarışmacıyı seç!</div>
+      <div class="winner" id="winnerText">Çarkı çevir ve öğrenciyi seç!</div>
       <button class="primary" onclick="spinWheel()">Çarkı Çevir 🎡</button>
     </div>
   </div>
@@ -159,7 +159,7 @@ object HtmlExporter {
 <script>
 let quiz = $safeQuizJson;
 let students = $safeStudentsJson;
-let activePlayer = "Yarışmacı";
+let activePlayer = "";
 let idx=0, lives=3, score=0, streak=0, correctCount=0, timeLeft=20, timerId=null, answered=false;
 let used50=false, usedTime=false, usedSkip=false;
 const letters=['A','B','C','D','E','F'];
@@ -319,7 +319,7 @@ function spinWheel(){
       const wi=Math.floor(norm/step)%n;
       activePlayer=students[wi];
       document.getElementById('winnerText').textContent="🎉 Seçilen: "+activePlayer;
-      document.getElementById('activePlayerLbl').textContent="Yarışmacı: "+activePlayer+" • 3 Can • Kombo Çarpanı";
+      document.getElementById('activePlayerLbl').textContent=activePlayer+" • 3 Can • Kombo Çarpanı";
     }
   }
   requestAnimationFrame(frame);

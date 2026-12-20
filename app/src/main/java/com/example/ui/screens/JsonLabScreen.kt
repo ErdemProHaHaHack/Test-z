@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
@@ -39,9 +40,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +76,6 @@ fun JsonLabScreen(
     onFormatJson: () -> Unit,
     onSaveToCloud: () -> Unit,
     onGenerateWithGemini: (String, Int, String, Int) -> Unit,
-    onLoadTemplate: (QuizDocument) -> Unit,
     onPlayQuiz: (QuizDocument) -> Unit,
     onPreviewHtml: (QuizDocument) -> Unit,
     onCopyFeedback: (String) -> Unit,
@@ -82,9 +84,14 @@ fun JsonLabScreen(
     val clipboard = LocalClipboardManager.current
 
     var topic by remember { mutableStateOf("") }
-    var questionCount by remember { mutableIntStateOf(6) }
+    var questionCountText by remember { mutableStateOf("6") }
     var difficulty by remember { mutableStateOf("orta") }
-    var timePerQ by remember { mutableIntStateOf(20) }
+    var timePerQText by remember { mutableStateOf("20") }
+
+    val parsedCount = questionCountText.toIntOrNull()
+    val parsedTime = timePerQText.toIntOrNull()
+    val isCountValid = parsedCount != null && parsedCount in 1..30
+    val isTimeValid = parsedTime != null && parsedTime in 5..120
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -166,29 +173,83 @@ fun JsonLabScreen(
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Question Count chips
+                        // Question Count (preset chips + keyboard input)
                         Text(
-                            text = "Soru Sayısı",
+                            text = "Soru Sayısı (1–30)",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             listOf(5, 6, 8, 10).forEach { count ->
                                 SelectPill(
-                                    label = "$count soru",
-                                    selected = questionCount == count,
+                                    label = "$count",
+                                    selected = parsedCount == count,
                                     accent = accents.cyan,
-                                    onClick = { questionCount = count },
+                                    onClick = { questionCountText = count.toString() },
                                 )
                             }
+                        }
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedTextField(
+                                value = questionCountText,
+                                onValueChange = { input ->
+                                    val digits = input.filter { it.isDigit() }.take(2)
+                                    questionCountText = digits
+                                },
+                                label = { Text("Soru Sayısı") },
+                                placeholder = { Text("1–30") },
+                                suffix = { Text("soru") },
+                                singleLine = true,
+                                isError = questionCountText.isNotEmpty() && !isCountValid,
+                                supportingText = if (questionCountText.isNotEmpty() && !isCountValid) {
+                                    { Text("1–30 arası girin") }
+                                } else null,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("question_count_input"),
+                            )
+                            OutlinedTextField(
+                                value = timePerQText,
+                                onValueChange = { input ->
+                                    val digits = input.filter { it.isDigit() }.take(3)
+                                    timePerQText = digits
+                                },
+                                label = { Text("Soru Süresi") },
+                                placeholder = { Text("5–120") },
+                                suffix = { Text("sn") },
+                                singleLine = true,
+                                isError = timePerQText.isNotEmpty() && !isTimeValid,
+                                supportingText = if (timePerQText.isNotEmpty() && !isTimeValid) {
+                                    { Text("5–120 sn arası") }
+                                } else null,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("time_per_question_input"),
+                            )
                         }
 
                         Spacer(Modifier.height(10.dp))
 
-                        // Difficulty & Time
+                        // Difficulty & Quick Time presets
                         Text(
-                            text = "Zorluk & Süre",
+                            text = "Zorluk & Hızlı Süre",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -202,12 +263,12 @@ fun JsonLabScreen(
                                     onClick = { difficulty = diff },
                                 )
                             }
-                            items(listOf(15, 20, 30)) { sec ->
+                            items(listOf(15, 20, 30, 45, 60)) { sec ->
                                 SelectPill(
                                     label = "${sec} sn",
-                                    selected = timePerQ == sec,
+                                    selected = parsedTime == sec,
                                     accent = accents.correct,
-                                    onClick = { timePerQ = sec },
+                                    onClick = { timePerQText = sec.toString() },
                                 )
                             }
                         }
@@ -216,8 +277,14 @@ fun JsonLabScreen(
 
                         val isGenerating = aiGenState is AiGenState.Loading || aiGenState is AiGenState.Streaming
                         Button(
-                            onClick = { onGenerateWithGemini(topic, questionCount, difficulty, timePerQ) },
-                            enabled = !isGenerating,
+                            onClick = {
+                                val finalCount = (parsedCount ?: 6).coerceIn(1, 30)
+                                val finalTime = (parsedTime ?: 20).coerceIn(5, 120)
+                                questionCountText = finalCount.toString()
+                                timePerQText = finalTime.toString()
+                                onGenerateWithGemini(topic, finalCount, difficulty, finalTime)
+                            },
+                            enabled = !isGenerating && isCountValid && isTimeValid,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -330,34 +397,6 @@ fun JsonLabScreen(
                 }
             }
 
-            // Built-in Template Quick-Load
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Hazır Şablon Yükle",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(JsonQuizParser.builtInQuizzes) { template ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, accents.cardBorder),
-                                modifier = Modifier.clickable { onLoadTemplate(template) },
-                            ) {
-                                Text(
-                                    text = template.category + " (${template.questions.size})",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             // Raw JSON Editor & Live Validator
             item {
                 Surface(
@@ -431,6 +470,12 @@ fun JsonLabScreen(
                         OutlinedTextField(
                             value = editorText,
                             onValueChange = onEditorTextChange,
+                            placeholder = {
+                                Text(
+                                    text = "JSON test verisini buraya yapıştırın veya yukarıdan Gemini ile üretin...",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                )
+                            },
                             textStyle = TextStyle(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontSize = 12.sp,
@@ -519,7 +564,9 @@ private fun SelectPill(
         color = if (selected) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, if (selected) accent else Color.Transparent),
-        modifier = Modifier.clickable { onClick() },
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clickable { onClick() },
     ) {
         Text(
             text = label,

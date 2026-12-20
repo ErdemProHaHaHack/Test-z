@@ -30,11 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Queue
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,6 +50,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,8 +67,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.data.ArenaSettings
 import com.example.data.CallingMode
 import com.example.data.DataUiState
+import com.example.data.SoundEffects
 import com.example.data.Student
 import com.example.ui.components.ArenaEmptyState
 import com.example.ui.components.StudentAvatar
@@ -78,13 +84,27 @@ fun StudentCallerScreen(
     studentsState: DataUiState<List<Student>>,
     selectedStudent: Student?,
     generatedTeams: List<List<Student>>,
+    teamScores: Map<Int, Int>,
+    soundEnabled: Boolean,
+    shuffleQuestions: Boolean,
+    arenaSettings: ArenaSettings,
     onAddStudent: (String, String) -> Unit,
     onAddBulk: (String, String) -> Unit,
     onMarkCalled: (Student) -> Unit,
     onDeleteStudent: (Student) -> Unit,
     onPickFairNext: (List<Student>) -> Student?,
     onBuildTeams: (List<Student>, Int) -> Unit,
+    onAdjustTeamScore: (Int, Int) -> Unit,
+    onResetTeamScores: () -> Unit,
     onStartArenaWithStudent: (Student) -> Unit,
+    onStartClassRelay: (List<Student>, String) -> Unit,
+    onOpenClassPicker: () -> Unit,
+    onUpdateSettings: ((ArenaSettings) -> ArenaSettings) -> Unit,
+    onSetAllJokers: (Boolean) -> Unit,
+    onSetAllFeatures: (Boolean) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleSound: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val accents = LocalArenaAccents.current
     val haptic = LocalHapticFeedback.current
@@ -245,6 +265,112 @@ fun StudentCallerScreen(
                 }
             }
 
+            // Fair Class Relay Hero Launcher (when 2+ students are in view)
+            if (filteredStudents.size >= 2) {
+                item {
+                    Surface(
+                        color = accents.cyanSoft.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.2.dp, accents.cyan.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Groups,
+                                    contentDescription = null,
+                                    tint = accents.cyan,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Sınıf Yarıştırma (${filteredStudents.size} öğrenci hazır)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "Soruları adil ve karışık sırayla dağıtır; sonunda sıralama, zayıf konu analizi ve otomatik tekrar testleri çıkarır.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, accents.cyan.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { onOpenSettings() }
+                                    .testTag("caller_open_settings_button"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = "Yardımcılar ve Özellikler",
+                                        tint = accents.cyan,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Yardımcılar & Özellikler",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "Joker ${arenaSettings.enabledJokerCount}/4 • Özellik ${arenaSettings.enabledFeatureCount}/6",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = accents.cyan,
+                                        )
+                                    }
+                                    Text(
+                                        text = "Düzenle",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = accents.cyan,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = onOpenClassPicker,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accents.cyan,
+                                    contentColor = Color(0xFF041D2E),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("start_class_relay_button"),
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Sınıf Seç & Başlat",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Calling Stage
             item {
                 when (studentsState) {
@@ -301,6 +427,7 @@ fun StudentCallerScreen(
                                                 onWinnerSelected = { winner ->
                                                     isSpinning = false
                                                     pickedStudent = winner
+                                                    SoundEffects.playWheelWinner(soundEnabled)
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     onMarkCalled(winner)
                                                 },
@@ -369,7 +496,7 @@ fun StudentCallerScreen(
                                                         }
                                                     } else {
                                                         Text(
-                                                            text = "Bir kart çekerek yarışmacıyı belirle!",
+                                                            text = "Bir kart çekerek öğrenciyi belirle!",
                                                             style = MaterialTheme.typography.titleMedium,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             textAlign = TextAlign.Center,
@@ -382,6 +509,7 @@ fun StudentCallerScreen(
                                                 onClick = {
                                                     val chosen = filteredStudents.random()
                                                     pickedStudent = chosen
+                                                    SoundEffects.playWheelWinner(soundEnabled)
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     onMarkCalled(chosen)
                                                 },
@@ -417,6 +545,7 @@ fun StudentCallerScreen(
                                                     val chosen = onPickFairNext(filteredStudents)
                                                     if (chosen != null) {
                                                         pickedStudent = chosen
+                                                        SoundEffects.playWheelWinner(soundEnabled)
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     }
                                                 },
@@ -473,28 +602,96 @@ fun StudentCallerScreen(
                                                 Text("Takımları Karıştır & Kur")
                                             }
                                             if (generatedTeams.isNotEmpty()) {
+                                                val maxTeamScore = generatedTeams.indices.maxOfOrNull { teamScores[it] ?: 0 } ?: 0
                                                 Spacer(Modifier.height(14.dp))
-                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Text(
+                                                        text = "Canlı Takım Puan Tablosu",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                    TextButton(onClick = onResetTeamScores) {
+                                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text("Sıfırla")
+                                                    }
+                                                }
+                                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     generatedTeams.forEachIndexed { tIdx, members ->
                                                         val tColor = WheelPalette[tIdx % WheelPalette.size]
+                                                        val score = teamScores[tIdx] ?: 0
+                                                        val isLeader = score > 0 && score == maxTeamScore
                                                         Surface(
                                                             color = tColor.copy(alpha = 0.14f),
-                                                            shape = RoundedCornerShape(14.dp),
-                                                            border = BorderStroke(1.dp, tColor.copy(alpha = 0.4f)),
+                                                            shape = RoundedCornerShape(16.dp),
+                                                            border = BorderStroke(
+                                                                if (isLeader) 2.dp else 1.dp,
+                                                                if (isLeader) accents.gold else tColor.copy(alpha = 0.4f),
+                                                            ),
                                                             modifier = Modifier.fillMaxWidth(),
                                                         ) {
                                                             Column(modifier = Modifier.padding(12.dp)) {
-                                                                Text(
-                                                                    text = "Takım ${tIdx + 1} (${members.size} kişi)",
-                                                                    color = tColor,
-                                                                    style = MaterialTheme.typography.titleSmall,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                )
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                ) {
+                                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                        if (isLeader) {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.EmojiEvents,
+                                                                                contentDescription = "Lider takım",
+                                                                                tint = accents.gold,
+                                                                                modifier = Modifier.size(18.dp),
+                                                                            )
+                                                                            Spacer(Modifier.width(5.dp))
+                                                                        }
+                                                                        Text(
+                                                                            text = "Takım ${tIdx + 1} (${members.size} kişi)",
+                                                                            color = tColor,
+                                                                            style = MaterialTheme.typography.titleSmall,
+                                                                            fontWeight = FontWeight.Bold,
+                                                                        )
+                                                                    }
+                                                                    Text(
+                                                                        text = "$score puan",
+                                                                        color = if (isLeader) accents.gold else MaterialTheme.colorScheme.onSurface,
+                                                                        style = MaterialTheme.typography.titleMedium,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                    )
+                                                                }
+                                                                Spacer(Modifier.height(4.dp))
                                                                 Text(
                                                                     text = members.joinToString(", ") { it.name },
                                                                     color = MaterialTheme.colorScheme.onSurface,
-                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    style = MaterialTheme.typography.bodySmall,
                                                                 )
+                                                                Spacer(Modifier.height(8.dp))
+                                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                    listOf(-10 to "-10", 10 to "+10", 50 to "+50").forEach { (delta, lbl) ->
+                                                                        Surface(
+                                                                            color = if (delta > 0) tColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant,
+                                                                            shape = RoundedCornerShape(10.dp),
+                                                                            modifier = Modifier
+                                                                                .weight(1f)
+                                                                                .minimumInteractiveComponentSize()
+                                                                                .clickable { onAdjustTeamScore(tIdx, delta) }
+                                                                                .testTag("team_${tIdx}_score_$delta"),
+                                                                        ) {
+                                                                            Text(
+                                                                                text = lbl,
+                                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                                style = MaterialTheme.typography.labelLarge,
+                                                                                textAlign = TextAlign.Center,
+                                                                                modifier = Modifier.padding(vertical = 8.dp),
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -525,7 +722,7 @@ fun StudentCallerScreen(
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        text = "Seçilen Yarışmacı",
+                                                        text = "Seçilen İsim",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = accents.gold,
                                                     )

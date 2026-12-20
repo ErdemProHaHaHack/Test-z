@@ -323,13 +323,25 @@ class ArenaRepository(private val db: FirebaseFirestore) {
     ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/matches"
         return try {
+            val cleanStudentName = studentName.trim()
+            val normalizedName = cleanStudentName.lowercase()
+            if (cleanStudentName.isBlank() ||
+                normalizedName == "öğrenci" ||
+                normalizedName == "ogrenci" ||
+                normalizedName == "öğrenciler" ||
+                normalizedName == "ogrenciler" ||
+                normalizedName == "yarışmacı" ||
+                normalizedName == "yarismaci"
+            ) {
+                return Result.failure(IllegalArgumentException("Geçerli bir öğrenci veya sınıf adı gerekli."))
+            }
             val uid = requireUserId()
             val docRef = db.collection("users").document(uid).collection("matches").document()
             docPath = docRef.path
             val payload = mapOf(
                 "userId" to uid,
                 "quizTitle" to quizTitle.trim().ifEmpty { "Test" }.take(120),
-                "studentName" to studentName.trim().ifEmpty { "Yarışmacı" }.take(80),
+                "studentName" to cleanStudentName.take(80),
                 "score" to score.coerceIn(0, 1000000).toLong(),
                 "correctCount" to correctCount.coerceIn(0, 500).toLong(),
                 "totalQuestions" to totalQuestions.coerceIn(1, 500).toLong(),

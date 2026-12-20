@@ -169,6 +169,8 @@ Kurallar:
                     else -> difficulty
                 }
 
+                val qTopic = item.optString("topic", category).trim().ifEmpty { category }
+
                 parsedQuestions.add(
                     QuizQuestion(
                         id = item.optInt("id", i + 1),
@@ -177,6 +179,7 @@ Kurallar:
                         correctIndex = correctIndex,
                         explanation = explanation,
                         difficulty = qDiff,
+                        topic = qTopic,
                     )
                 )
             }
@@ -214,6 +217,7 @@ Kurallar:
                             put("correctIndex", q.correctIndex)
                             put("explanation", q.explanation)
                             put("difficulty", q.difficulty)
+                            if (q.topic.isNotBlank()) put("topic", q.topic)
                         }
                     )
                 }
@@ -251,7 +255,8 @@ Kurallar:
                     options = listOf("Çift tırnak (\" \")", "Tek tırnak (' ')", "Köşeli parantez ([ ])", "Tırnaksız yazılır"),
                     correctIndex = 0,
                     explanation = "JSON standardına (RFC 8259) göre tüm anahtar isimleri mutlaka çift tırnak içinde olmalıdır.",
-                    difficulty = "kolay"
+                    difficulty = "kolay",
+                    topic = "JSON Sözdizimi",
                 ),
                 QuizQuestion(
                     id = 2,
@@ -259,7 +264,8 @@ Kurallar:
                     options = listOf("Mars", "Satürn", "Venüs", "Merkür"),
                     correctIndex = 1,
                     explanation = "Yapılan güncel keşiflerle birlikte Satürn, 140'ın üzerindeki uydusuyla lider konumdadır.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Astronomi & Gezegenler",
                 ),
                 QuizQuestion(
                     id = 3,
@@ -267,7 +273,8 @@ Kurallar:
                     options = listOf("Akciğer", "Karaciğer", "Kalp", "Böbrek"),
                     correctIndex = 2,
                     explanation = "Kalp, dakikada ortalama 60-100 kez atarak vücuttaki tüm dokulara oksijenli kan taşır.",
-                    difficulty = "kolay"
+                    difficulty = "kolay",
+                    topic = "İnsan Biyolojisi",
                 ),
                 QuizQuestion(
                     id = 4,
@@ -275,7 +282,8 @@ Kurallar:
                     options = listOf("Başarılı istek", "Yetkisiz erişim", "Kaynak bulunamadı", "Sunucu bakımda"),
                     correctIndex = 2,
                     explanation = "404 Not Found kodu, istenen sayfa veya kaynağın sunucuda bulunamadığını belirtir.",
-                    difficulty = "kolay"
+                    difficulty = "kolay",
+                    topic = "Web & HTTP",
                 ),
                 QuizQuestion(
                     id = 5,
@@ -283,7 +291,8 @@ Kurallar:
                     options = listOf("Kuyruklu yıldız", "Nötron yıldızı", "Asteroit", "Cüce gezegen"),
                     correctIndex = 1,
                     explanation = "Büyük kütleli yıldızların çekirdeği çökerek nötron yıldızı veya kara delik oluşturabilir.",
-                    difficulty = "zor"
+                    difficulty = "zor",
+                    topic = "Astronomi & Gezegenler",
                 ),
                 QuizQuestion(
                     id = 6,
@@ -291,7 +300,8 @@ Kurallar:
                     options = listOf("json.loads()", "json.dumps()", "json.export()", "json.text()"),
                     correctIndex = 0,
                     explanation = "json.loads() ('load string') metin biçimindeki JSON verisini Python nesnesine dönüştürür.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Python & JSON",
                 ),
             ),
         ),
@@ -307,7 +317,8 @@ Kurallar:
                     options = listOf("1919", "1920", "1923", "1924"),
                     correctIndex = 2,
                     explanation = "Cumhuriyet, 29 Ekim 1923 tarihinde TBMM tarafından ilan edilmiştir.",
-                    difficulty = "kolay"
+                    difficulty = "kolay",
+                    topic = "Cumhuriyet Tarihi",
                 ),
                 QuizQuestion(
                     id = 2,
@@ -315,7 +326,8 @@ Kurallar:
                     options = listOf("Alpler", "And Dağları", "Himalayalar", "Toroslar"),
                     correctIndex = 2,
                     explanation = "Everest (8.848 m), Asya kıtasındaki Himalaya Sıradağları'nda yer alır.",
-                    difficulty = "kolay"
+                    difficulty = "kolay",
+                    topic = "Dünya Coğrafyası",
                 ),
                 QuizQuestion(
                     id = 3,
@@ -323,7 +335,8 @@ Kurallar:
                     options = listOf("Tuz Gölü", "Van Gölü", "Beyşehir Gölü", "Eğirdir Gölü"),
                     correctIndex = 1,
                     explanation = "Van Gölü, yaklaşık 3.713 km² yüzölçümüyle Türkiye'nin en büyük gölüdür.",
-                    difficulty = "kolay"
+                    difficulty = "kolay",
+                    topic = "Türkiye Coğrafyası",
                 ),
                 QuizQuestion(
                     id = 4,
@@ -331,7 +344,8 @@ Kurallar:
                     options = listOf("British Museum", "Louvre Müzesi", "Prado Müzesi", "Uffizi Galerisi"),
                     correctIndex = 1,
                     explanation = "Mona Lisa, Fransa'nın başkenti Paris'teki Louvre Müzesi'nde sergilenir.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Sanat Tarihi",
                 ),
                 QuizQuestion(
                     id = 5,
@@ -339,7 +353,8 @@ Kurallar:
                     options = listOf("30.000 km", "150.000 km", "300.000 km", "1.000.000 km"),
                     correctIndex = 2,
                     explanation = "Işık boşlukta saniyede yaklaşık 299.792 kilometre (≈300.000 km) yol alır.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Temel Fizik",
                 ),
             ),
         ),
@@ -355,7 +370,8 @@ Kurallar:
                     options = listOf("Yalnızca büyük harf yazmak", "Yapılandırılmış şema (responseSchema) kullanmak", "Sadece soru işareti eklemek", "Metni ters çevirmek"),
                     correctIndex = 1,
                     explanation = "responseMimeType='application/json' ve responseSchema tanımlamak modelin tam istenen alanlarla geçerli JSON döndürmesini garanti eder.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Yapay Zeka & LLM",
                 ),
                 QuizQuestion(
                     id = 2,
@@ -363,7 +379,8 @@ Kurallar:
                     options = listOf("O(1)", "O(log n)", "O(n)", "O(n²)"),
                     correctIndex = 1,
                     explanation = "Sıralı dizide her adımda arama alanı yarıya bölündüğü için karmaşıklık O(log n)'dir.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Algoritmalar",
                 ),
                 QuizQuestion(
                     id = 3,
@@ -371,7 +388,8 @@ Kurallar:
                     options = listOf("string", "boolean", "array", "undefined"),
                     correctIndex = 3,
                     explanation = "JSON yalnızca string, number, object, array, boolean ve null değerlerini destekler; undefined geçersizdir.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "JSON Sözdizimi",
                 ),
                 QuizQuestion(
                     id = 4,
@@ -379,7 +397,8 @@ Kurallar:
                     options = listOf("git switch -c yeni-dal", "git push --force", "git rm -r", "git clone --new"),
                     correctIndex = 0,
                     explanation = "git switch -c (veya git checkout -b) yeni dal oluşturup hemen o dala geçer.",
-                    difficulty = "orta"
+                    difficulty = "orta",
+                    topic = "Git & Sürüm Kontrolü",
                 ),
                 QuizQuestion(
                     id = 5,
@@ -387,7 +406,8 @@ Kurallar:
                     options = listOf("GET", "PATCH", "DELETE", "HEAD"),
                     correctIndex = 1,
                     explanation = "PATCH kısmi güncelleme için kullanılırken PUT genellikle tüm kaynağı değiştirmek için tercih edilir.",
-                    difficulty = "zor"
+                    difficulty = "zor",
+                    topic = "REST & HTTP",
                 ),
             ),
         ),
@@ -448,7 +468,7 @@ Kurallar:
             title = "3 Canlık Yarışma ve Puan Sistemi",
             subtitle = "Kombo çarpanı, süre bonusu ve 3 joker",
             accentKey = "coral",
-            summary = "Her yarışmacı sahneye 3 kalp can ile çıkar. Yanlış cevap veya sürenin dolması 1 can götürür; 3 can bittiğinde yarışma sona erer ve skor bulut liderlik tablosuna kaydedilir.",
+            summary = "Her öğrenci sahneye 3 kalp can ile çıkar. Yanlış cevap veya sürenin dolması 1 can götürür; 3 can bittiğinde yarışma sona erer ve skor bulut liderlik tablosuna kaydedilir.",
             tips = listOf(
                 "Doğru cevap: 100 taban puan + (kalan saniye x 5) hız bonusu.",
                 "Seri (Kombo): Art arda her doğru cevap çarpanı yükseltir (x1, x2, x3...).",
