@@ -519,6 +519,9 @@ fun MainAppScaffold(
                             onFormatJson = viewModel::formatEditorJson,
                             onSaveToCloud = { viewModel.saveEditorQuizToCloud("import") },
                             onGenerateWithGemini = viewModel::generateQuizWithGemini,
+                            onGenerateFromPhoto = { uri, topic, count, diff, time ->
+                                viewModel.generateQuizFromPhoto(context, uri, topic, count, diff, time)
+                            },
                             onPlayQuiz = { quiz ->
                                 launchWithPicker(quiz)
                             },

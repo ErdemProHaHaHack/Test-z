@@ -1,6 +1,15 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,9 +32,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -42,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +62,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +81,8 @@ import com.example.data.JsonQuizParser
 import com.example.data.QuizDocument
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalArenaAccents
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun JsonLabScreen(
@@ -76,17 +93,56 @@ fun JsonLabScreen(
     onFormatJson: () -> Unit,
     onSaveToCloud: () -> Unit,
     onGenerateWithGemini: (String, Int, String, Int) -> Unit,
+    onGenerateFromPhoto: (Uri, String, Int, String, Int) -> Unit,
     onPlayQuiz: (QuizDocument) -> Unit,
     onPreviewHtml: (QuizDocument) -> Unit,
     onCopyFeedback: (String) -> Unit,
 ) {
     val accents = LocalArenaAccents.current
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     var topic by remember { mutableStateOf("") }
     var questionCountText by remember { mutableStateOf("6") }
     var difficulty by remember { mutableStateOf("orta") }
     var timePerQText by remember { mutableStateOf("20") }
+    var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            selectedPhotoUri = uri
+        }
+    }
+
+    LaunchedEffect(selectedPhotoUri) {
+        val uri = selectedPhotoUri
+        previewBitmap = if (uri == null) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val src = ImageDecoder.createSource(context.contentResolver, uri)
+                        ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                            val maxSide = maxOf(info.size.width, info.size.height)
+                            if (maxSide > 480) {
+                                val scale = 480f / maxSide.toFloat()
+                                decoder.setTargetSize(
+                                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                                    (info.size.height * scale).toInt().coerceAtLeast(1),
+                                )
+                            }
+                        }
+                    } else {
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    }
+                }.getOrNull()
+            }
+        }
+    }
 
     val parsedCount = questionCountText.toIntOrNull()
     val parsedTime = timePerQText.toIntOrNull()
@@ -163,13 +219,137 @@ fun JsonLabScreen(
                         OutlinedTextField(
                             value = topic,
                             onValueChange = { topic = it },
-                            label = { Text("Konu veya Ders") },
+                            label = {
+                                Text(
+                                    if (selectedPhotoUri != null) "Ek odak notu (isteğe bağlı)"
+                                    else "Konu veya Ders"
+                                )
+                            },
                             placeholder = { Text("Örn: 9. Sınıf Biyoloji Hücre Bölünmesi") },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("gemini_topic_input"),
                         )
+
+                        Spacer(Modifier.height(10.dp))
+
+                        // Zero-permission Android Photo Picker (Photo -> Quiz!)
+                        val activePhoto = selectedPhotoUri
+                        if (activePhoto == null) {
+                            Surface(
+                                color = accents.goldSoft.copy(alpha = 0.42f),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, accents.gold.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clickable {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                                    .testTag("pick_quiz_photo_button"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AddPhotoAlternate,
+                                        contentDescription = "Fotoğraf seç",
+                                        tint = accents.gold,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Fotoğraftan Test Üret (Yeni!)",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "Kitap sayfası, defter notu veya tahta fotoğrafı seç",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                color = accents.goldSoft.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, accents.gold.copy(alpha = 0.65f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    val bmp = previewBitmap
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Seçilen test fotoğrafı",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(RoundedCornerShape(10.dp)),
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(accents.goldSoft),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.AddPhotoAlternate,
+                                                contentDescription = null,
+                                                tint = accents.gold,
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Fotoğraf seçildi",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "Gemini görseli okuyup soru üretecek",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = accents.gold,
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Text("Değiştir", maxLines = 1)
+                                    }
+                                    androidx.compose.material3.IconButton(
+                                        onClick = { selectedPhotoUri = null },
+                                        modifier = Modifier.testTag("clear_quiz_photo_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Fotoğrafı kaldır",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         Spacer(Modifier.height(12.dp))
 
@@ -282,7 +462,12 @@ fun JsonLabScreen(
                                 val finalTime = (parsedTime ?: 20).coerceIn(5, 120)
                                 questionCountText = finalCount.toString()
                                 timePerQText = finalTime.toString()
-                                onGenerateWithGemini(topic, finalCount, difficulty, finalTime)
+                                val photo = selectedPhotoUri
+                                if (photo != null) {
+                                    onGenerateFromPhoto(photo, topic, finalCount, difficulty, finalTime)
+                                } else {
+                                    onGenerateWithGemini(topic, finalCount, difficulty, finalTime)
+                                }
                             },
                             enabled = !isGenerating && isCountValid && isTimeValid,
                             shape = RoundedCornerShape(16.dp),
@@ -298,11 +483,21 @@ fun JsonLabScreen(
                                     strokeWidth = 2.dp,
                                 )
                                 Spacer(Modifier.width(10.dp))
-                                Text("Gemini JSON Üretiyor...")
+                                Text(
+                                    if (selectedPhotoUri != null) "Fotoğraftan Soru Üretiliyor..."
+                                    else "Gemini JSON Üretiyor..."
+                                )
                             } else {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = if (selectedPhotoUri != null) Icons.Default.AddPhotoAlternate else Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
                                 Spacer(Modifier.width(8.dp))
-                                Text("Gemini ile Test Üret")
+                                Text(
+                                    if (selectedPhotoUri != null) "Fotoğraftan Test Üret"
+                                    else "Gemini ile Test Üret"
+                                )
                             }
                         }
 

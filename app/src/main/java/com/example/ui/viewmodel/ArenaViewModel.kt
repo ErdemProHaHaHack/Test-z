@@ -1,5 +1,11 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,6 +32,7 @@ import com.example.data.WeakTopicRequest
 import com.example.data.buildWeakTopicRequests
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -38,6 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "ArenaViewModel"
 
@@ -385,6 +393,112 @@ class ArenaViewModel(
                 )
             }
         }
+    }
+
+    fun generateQuizFromPhoto(
+        context: Context,
+        imageUri: Uri,
+        topicHint: String,
+        questionCount: Int,
+        difficulty: String,
+        timePerQuestion: Int,
+    ) {
+        val appContext = context.applicationContext
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _aiGenState.value = AiGenState.Loading
+            try {
+                val bitmap = withContext(Dispatchers.IO) {
+                    decodeScaledBitmap(appContext, imageUri, maxDimension = 1280)
+                }
+                if (bitmap == null) {
+                    _aiGenState.value = AiGenState.Error("Fotoğraf okunamadı. Lütfen başka bir görsel seçin.")
+                    return@launch
+                }
+                val rawJson = geminiService.generateQuizFromImageJson(
+                    bitmap = bitmap,
+                    topicHint = topicHint.trim(),
+                    questionCount = questionCount,
+                    difficulty = difficulty,
+                    timePerQuestion = timePerQuestion,
+                    onStreamChunk = { partial ->
+                        if (partial.isNotBlank()) {
+                            _aiGenState.value = AiGenState.Streaming(partial)
+                        }
+                    }
+                )
+                if (rawJson.isBlank()) {
+                    _aiGenState.value = AiGenState.Error("Fotoğraftan soru üretilemedi. Daha net bir görsel deneyin.")
+                    return@launch
+                }
+                when (val parsed = JsonQuizParser.parseStrict(rawJson)) {
+                    is JsonParseResult.Valid -> {
+                        val appliedTime = timePerQuestion.coerceIn(5, 120)
+                        val finalQuiz = parsed.quiz.copy(timePerQuestion = appliedTime)
+                        val finalJson = JsonQuizParser.toPrettyJson(finalQuiz)
+                        val finalResult = JsonParseResult.Valid(finalQuiz, finalJson)
+                        _aiGenState.value = AiGenState.Success(finalQuiz, finalJson)
+                        _jsonEditorText.value = finalJson
+                        _jsonValidation.value = finalResult
+                        _selectedQuiz.value = finalQuiz
+                        repository.saveQuiz(finalQuiz, finalJson, "gemini")
+                            .onSuccess {
+                                _snackbarMessage.value = "Fotoğraftan test üretildi ve buluta kaydedildi!"
+                            }
+                    }
+                    is JsonParseResult.Invalid -> {
+                        _aiGenState.value = AiGenState.Error(
+                            "Üretilen JSON doğrulanamadı: ${parsed.errorTitle} (${parsed.errorDetail})"
+                        )
+                    }
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Photo quiz generation timed out", e)
+                _aiGenState.value = AiGenState.Error("Fotoğraf analizi zaman aşımına uğradı. Daha az soru ile tekrar deneyin.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Photo quiz generation failed", e)
+                _aiGenState.value = AiGenState.Error(
+                    e.localizedMessage ?: "Fotoğraftan test üretilirken hata oluştu."
+                )
+            }
+        }
+    }
+
+    private fun decodeScaledBitmap(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
+        val rawBitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(context.contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val w = info.size.width
+                val h = info.size.height
+                val maxSide = maxOf(w, h)
+                if (maxSide > maxDimension) {
+                    val scale = maxDimension.toFloat() / maxSide.toFloat()
+                    decoder.setTargetSize(
+                        (w * scale).toInt().coerceAtLeast(1),
+                        (h * scale).toInt().coerceAtLeast(1),
+                    )
+                }
+                decoder.isMutableRequired = false
+            }
+        } else {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        } ?: return null
+
+        val w = rawBitmap.width
+        val h = rawBitmap.height
+        val maxSide = maxOf(w, h)
+        if (maxSide <= maxDimension) return rawBitmap
+        val scale = maxDimension.toFloat() / maxSide.toFloat()
+        return Bitmap.createScaledBitmap(
+            rawBitmap,
+            (w * scale).toInt().coerceAtLeast(1),
+            (h * scale).toInt().coerceAtLeast(1),
+            true,
+        )
     }
 
     fun resetAiState() {

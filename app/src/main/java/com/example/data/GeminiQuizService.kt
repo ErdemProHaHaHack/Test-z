@@ -1,5 +1,6 @@
 package com.example.data
 
+import android.graphics.Bitmap
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -164,6 +165,45 @@ class GeminiQuizService {
         return runWithFallback { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                    onStreamChunk(buffer.toString())
+                }
+            }
+            buffer.toString()
+        }
+    }
+
+    suspend fun generateQuizFromImageJson(
+        bitmap: Bitmap,
+        topicHint: String,
+        questionCount: Int,
+        difficulty: String,
+        timePerQuestion: Int,
+        onStreamChunk: (String) -> Unit,
+    ): String {
+        val safeCount = questionCount.coerceIn(1, 30)
+        val safeDiff = if (difficulty in listOf("kolay", "orta", "zor")) difficulty else "orta"
+        val safeTime = timePerQuestion.coerceIn(5, 120)
+        val hintLine = if (topicHint.isNotBlank()) "Ek odak / başlık notu: $topicHint" else "Konuyu doğrudan görseldeki içerikten çıkar."
+        val prompt = """
+            Bu ders notu / kitap sayfası / tahta fotoğrafını dikkatle incele ve içeriğe birebir dayanan
+            tam $safeCount adet özgün, Türkçe çoktan seçmeli soru üret.
+            $hintLine
+            Zorluk: $safeDiff
+            Soru Başına Süre: $safeTime saniye
+            Doğru cevabı şıklar arasında dengeli dağıt (hep aynı index olmasın).
+            Her sorunun 'topic' alanında ilgili alt konuyu 2-4 kelimeyle belirt.
+        """.trimIndent()
+        val inputContent = content {
+            image(bitmap)
+            text(prompt)
+        }
+
+        return runWithFallback { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(inputContent).collect { chunk ->
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) {
                     buffer.append(delta)
